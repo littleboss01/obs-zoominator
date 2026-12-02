@@ -19,6 +19,45 @@
 # Exclude lock files
 *.lock.json
 
+# Exclude build outputs and dependency caches at any depth
+**/build/
+**/build_*/
+**/.deps/
+**/node_modules/
+**/vendor/
+**/third_party/
+
+# Exclude binaries and generated artifacts
+*.dll
+*.exe
+*.lib
+*.pdb
+*.obj
+*.ilk
+*.exp
+*.a
+*.so
+*.dylib
+*.bundle
+*.o
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.xz
+*.deb
+*.rpm
+*.pkg
+*.dmg
+*.app
+*.bin
+*.pyc
+*.cache
+*.log
+*.tmp
+*.temp
+
 # Exclude macOS legacy resource forks
 .DS_Store
 
