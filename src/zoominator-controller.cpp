@@ -2602,11 +2602,9 @@ void ZoominatorController::applyZoomToScene(double t)
 		markerHasPoint = true;
 	}
 
-	/* 保证焦点（光标）缩放后仍在画布内，而非强制内容居中。 */
-	const double focalOutX = (double)anchorX - (double)fx * z;
-	const double focalOutY = (double)anchorY - (double)fy * z;
-	const double offsetX = clampd(0.0, -focalOutX, cw - focalOutX);
-	const double offsetY = clampd(0.0, -focalOutY, ch - focalOutY);
+	/* 变换中焦点 fx/fy 映射到 anchorX/anchorY；仅在锚点越界时将其推回画布。 */
+	const double offsetX = clampd(0.0, -(double)anchorX, cw - (double)anchorX);
+	const double offsetY = clampd(0.0, -(double)anchorY, ch - (double)anchorY);
 
 	const qint64 nowApplyMs = nowMs;
 	const bool steadyFollow = zoomAnchor == ZoomAnchorMode::CursorFollow && followMouseRuntimeEnabled &&
