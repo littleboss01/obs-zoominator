@@ -389,6 +389,7 @@ void ZoominatorDialog::buildUi()
 		cmbZoomAnchor->addItem(T("Dialog.ZoomAnchor.Center"), "center");
 		cmbZoomAnchor->addItem(T("Dialog.ZoomAnchor.CursorStatic"), "cursor_static");
 		cmbZoomAnchor->addItem(T("Dialog.ZoomAnchor.CursorFollow"), "cursor_follow");
+		cmbZoomAnchor->addItem(T("Dialog.ZoomAnchor.CursorCenter"), "cursor_center");
 		cmbZoomAnchor->setToolTip(T("Dialog.ZoomAnchorTooltip"));
 
 		spFollowSpeed = new QDoubleSpinBox(page);

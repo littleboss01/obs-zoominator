@@ -14,11 +14,20 @@ It operates at the **scene level**, meaning it works with any source automatical
   Smoothly transforms the entire scene based on mouse position.
 
 - **Smart Clamping**  
-  Ensures the canvas is always fully covered no black edges, even with cropped sources.
+  Keeps the canvas covered in the original anchor modes, even with cropped sources.
+  The cursor-centered mode deliberately skips clamping to keep its focal point centered.
 
 - **Mouse-Driven Focus**  
   Choose where the zoom is anchored: the canvas center, the cursor position at
-  trigger time (static), or the cursor position with continuous following.
+  trigger time (static), the cursor position with continuous following, or the
+  trigger-time cursor point moved to the canvas center.
+
+- **Cursor-Centered Zoom**
+  Select **Advanced → Mouse Follow → Zoom Anchor → Cursor position (centered)**.
+  The content under the cursor at activation moves smoothly to the canvas center
+  while zooming, then stays there without following subsequent mouse movement.
+  Edge compensation is disabled for this mode; blank space beyond a capture edge
+  is expected when that edge is centered. Zooming out restores the original layout.
 
 - **Ultrawide Edge Tracking**
   Optionally keeps the cursor centered until the captured scene reaches an edge.

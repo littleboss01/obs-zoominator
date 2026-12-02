@@ -201,6 +201,7 @@ ZoominatorController &ZoominatorController::instance()
 	return inst;
 }
 
+/* 将缩放锚点模式转换为配置标识。 */
 QString ZoominatorController::zoomAnchorModeToString(ZoomAnchorMode mode)
 {
 	switch (mode) {
@@ -208,18 +209,23 @@ QString ZoominatorController::zoomAnchorModeToString(ZoomAnchorMode mode)
 		return QStringLiteral("center");
 	case ZoomAnchorMode::CursorStatic:
 		return QStringLiteral("cursor_static");
+	case ZoomAnchorMode::CursorCenter:
+		return QStringLiteral("cursor_center");
 	case ZoomAnchorMode::CursorFollow:
 		break;
 	}
 	return QStringLiteral("cursor_follow");
 }
 
+/* 从配置标识恢复缩放锚点模式。 */
 ZoominatorController::ZoomAnchorMode ZoominatorController::zoomAnchorModeFromString(const QString &value)
 {
 	if (value == QLatin1String("center"))
 		return ZoomAnchorMode::CanvasCenter;
 	if (value == QLatin1String("cursor_static"))
 		return ZoomAnchorMode::CursorStatic;
+	if (value == QLatin1String("cursor_center"))
+		return ZoomAnchorMode::CursorCenter;
 	return ZoomAnchorMode::CursorFollow;
 }
 
@@ -1928,7 +1934,7 @@ bool ZoominatorController::mapCursorToScenePixels(int cursorX, int cursorY, floa
 	if (cw <= 0.0 || ch <= 0.0)
 		return false;
 
-	if (centerCursorUntilEdge && sceneContentBoundsValid) {
+	if ((centerCursorUntilEdge || zoomAnchor == ZoomAnchorMode::CursorCenter) && sceneContentBoundsValid) {
 		const double contentW = std::max(1.0, (double)sceneContentMax.x - (double)sceneContentMin.x);
 		const double contentH = std::max(1.0, (double)sceneContentMax.y - (double)sceneContentMin.y);
 		sx = (float)((double)sceneContentMin.x + relX * contentW);
@@ -2622,7 +2628,7 @@ void ZoominatorController::applyZoomToScene(double t)
 				 * by seeding the focal point at trigger time. */
 				targetX = (float)centerX;
 				targetY = (float)centerY;
-			} else if (followHasPos) {
+			} else if (followHasPos && zoomAnchor != ZoomAnchorMode::CursorCenter) {
 				/* Follow mode frozen mid-zoom by the runtime toggle or the
 				 * idle timeout: hold the view where the cursor last led it. */
 				targetX = followX;
@@ -2654,10 +2660,18 @@ void ZoominatorController::applyZoomToScene(double t)
 	const double baseMinY = sceneContentBoundsValid ? (double)sceneContentMin.y : 0.0;
 	const double baseMaxX = sceneContentBoundsValid ? (double)sceneContentMax.x : cw;
 	const double baseMaxY = sceneContentBoundsValid ? (double)sceneContentMax.y : ch;
-	const double offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX,
-							  snapAtLeftEdge, snapAtRightEdge);
-	const double offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY,
-							  snapAtTopEdge, snapAtBottomEdge);
+	double offsetX = 0.0;
+	double offsetY = 0.0;
+	if (zoomAnchor == ZoomAnchorMode::CursorCenter) {
+		const double centerProgress = zTarget > 1.0 ? tt : 0.0;
+		offsetX = ((double)fx - (double)anchorX) * (1.0 - centerProgress);
+		offsetY = ((double)fy - (double)anchorY) * (1.0 - centerProgress);
+	} else {
+		offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX,
+						    snapAtLeftEdge, snapAtRightEdge);
+		offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY,
+						    snapAtTopEdge, snapAtBottomEdge);
+	}
 
 	const qint64 nowApplyMs = nowMs;
 	const bool steadyFollow = zoomAnchor == ZoomAnchorMode::CursorFollow && followMouseRuntimeEnabled &&

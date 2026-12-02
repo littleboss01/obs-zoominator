@@ -41,6 +41,7 @@ public:
 		CanvasCenter,
 		CursorStatic,
 		CursorFollow,
+		CursorCenter,
 	};
 
 	static QString zoomAnchorModeToString(ZoomAnchorMode mode);
