@@ -76,6 +76,29 @@ static inline double clampd(double v, double lo, double hi)
 	return v;
 }
 
+/* 根据缩放后的内容范围计算偏移，优先保持焦点可见。 */
+static double calculate_zoom_axis_offset(double canvasSize, double anchor, double focal, double zoom,
+					 double contentMin, double contentMax)
+{
+	const double transformedMin = anchor + (contentMin - focal) * zoom;
+	const double transformedMax = anchor + (contentMax - focal) * zoom;
+	const double focusOffsetMin = -anchor;
+	const double focusOffsetMax = canvasSize - anchor;
+	const double coverOffsetMin = canvasSize - transformedMax;
+	const double coverOffsetMax = -transformedMin;
+
+	if (coverOffsetMin <= coverOffsetMax) {
+		const double minOffset = std::max(coverOffsetMin, focusOffsetMin);
+		const double maxOffset = std::min(coverOffsetMax, focusOffsetMax);
+		if (minOffset <= maxOffset)
+			return clampd(0.0, minOffset, maxOffset);
+		return clampd(0.0, focusOffsetMin, focusOffsetMax);
+	}
+
+	const double centerOffset = (canvasSize - transformedMin - transformedMax) * 0.5;
+	return clampd(centerOffset, focusOffsetMin, focusOffsetMax);
+}
+
 static inline double smoothstep(double t)
 {
 	return t * t * (3.0 - 2.0 * t);
@@ -2602,9 +2625,12 @@ void ZoominatorController::applyZoomToScene(double t)
 		markerHasPoint = true;
 	}
 
-	/* 变换中焦点 fx/fy 映射到 anchorX/anchorY；仅在锚点越界时将其推回画布。 */
-	const double offsetX = clampd(0.0, -(double)anchorX, cw - (double)anchorX);
-	const double offsetY = clampd(0.0, -(double)anchorY, ch - (double)anchorY);
+	const double baseMinX = sceneContentBoundsValid ? (double)sceneContentMin.x : 0.0;
+	const double baseMinY = sceneContentBoundsValid ? (double)sceneContentMin.y : 0.0;
+	const double baseMaxX = sceneContentBoundsValid ? (double)sceneContentMax.x : cw;
+	const double baseMaxY = sceneContentBoundsValid ? (double)sceneContentMax.y : ch;
+	const double offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX);
+	const double offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY);
 
 	const qint64 nowApplyMs = nowMs;
 	const bool steadyFollow = zoomAnchor == ZoomAnchorMode::CursorFollow && followMouseRuntimeEnabled &&
