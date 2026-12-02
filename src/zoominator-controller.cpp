@@ -602,6 +602,7 @@ void ZoominatorController::loadSettings()
 	wheelZoomMaximum = 5.0;
 	animInMs = 180;
 	animOutMs = 320;
+	zoomAnchor = ZoomAnchorMode::CursorFollow;
 	followMouse = true;
 	followMouseRuntimeEnabled = true;
 	followSpeed = 8.0;

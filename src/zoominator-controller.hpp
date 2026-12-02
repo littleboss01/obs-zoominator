@@ -83,6 +83,7 @@ public:
 	double wheelZoomMaximum = 5.0;
 	int animInMs = 180;
 	int animOutMs = 320;
+	ZoomAnchorMode zoomAnchor = ZoomAnchorMode::CursorFollow;
 	bool followMouse = true;
 	bool followMouseRuntimeEnabled = true;
 	double followSpeed = 8.0;
