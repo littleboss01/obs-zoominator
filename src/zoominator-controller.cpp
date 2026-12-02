@@ -2646,8 +2646,9 @@ void ZoominatorController::applyZoomToScene(double t)
 		}
 		fx = targetX;
 		fy = targetY;
-		anchorX = (float)centerX;
-		anchorY = (float)centerY;
+		const double centerProgress = zoomAnchor == ZoomAnchorMode::CursorCenter && zTarget > 1.0 ? tt : 0.0;
+		anchorX = (float)((double)fx + (centerX - (double)fx) * centerProgress);
+		anchorY = (float)((double)fy + (centerY - (double)fy) * centerProgress);
 	}
 
 	if (showCursorMarker && markerClickHasPos) {
@@ -2662,21 +2663,16 @@ void ZoominatorController::applyZoomToScene(double t)
 	const double baseMaxY = sceneContentBoundsValid ? (double)sceneContentMax.y : ch;
 	double offsetX = 0.0;
 	double offsetY = 0.0;
-	if (zoomAnchor == ZoomAnchorMode::CursorCenter) {
-		const double centerProgress = zTarget > 1.0 ? tt : 0.0;
-		offsetX = ((double)fx - (double)anchorX) * (1.0 - centerProgress);
-		offsetY = ((double)fy - (double)anchorY) * (1.0 - centerProgress);
-	} else {
-		offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX,
-						    snapAtLeftEdge, snapAtRightEdge);
-		offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY,
-						    snapAtTopEdge, snapAtBottomEdge);
+	if (zoomAnchor != ZoomAnchorMode::CursorCenter) {
+		offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX, snapAtLeftEdge,
+						     snapAtRightEdge);
+		offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY, snapAtTopEdge,
+						     snapAtBottomEdge);
 	}
 
 	const qint64 nowApplyMs = nowMs;
 	const bool steadyFollow = zoomAnchor == ZoomAnchorMode::CursorFollow && followMouseRuntimeEnabled &&
-				  !mouseTrackingIdle && animDir.load(std::memory_order_relaxed) == 0 &&
-				  animT >= 0.999;
+				  !mouseTrackingIdle && animDir.load(std::memory_order_relaxed) == 0 && animT >= 0.999;
 	if (steadyFollow) {
 		const float dx = anchorX - lastFollowAnchorX;
 		const float dy = anchorY - lastFollowAnchorY;
