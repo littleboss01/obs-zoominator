@@ -88,7 +88,19 @@ static double calculate_zoom_axis_offset(double canvasSize, double anchor, doubl
 		cam = (contentMin + contentMax - viewSize) * 0.5;
 	else
 		cam = clampd(focal - anchor / zoom, contentMin, contentMax - viewSize);
-	return (focal - cam) * zoom - anchor;
+
+	double offset = (focal - cam) * zoom - anchor;
+	const double transformedMin = anchor + (contentMin - focal) * zoom + offset;
+	const double transformedMax = anchor + (contentMax - focal) * zoom + offset;
+	const double distanceToMin = focal - contentMin;
+	const double distanceToMax = contentMax - focal;
+
+	if (distanceToMax < distanceToMin && transformedMax > canvasSize)
+		offset += canvasSize - transformedMax;
+	else if (distanceToMin < distanceToMax && transformedMin < 0.0)
+		offset -= transformedMin;
+
+	return offset;
 }
 
 static inline double smoothstep(double t)
