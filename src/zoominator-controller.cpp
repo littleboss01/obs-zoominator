@@ -76,11 +76,9 @@ static inline double clampd(double v, double lo, double hi)
 	return v;
 }
 
-/* 单轴计算缩放偏移。cam 为画布左缘对应的内容坐标：放大后内容比画布大时，
- * 取景保持焦点的画布相对位置并钳制在内容边界内（光标贴右下 → 内容右下角
- * 贴合画布右下角）；放大后内容比画布小时，内容居中。 */
+/* 单轴计算缩放偏移；只有鼠标到达对应采集边缘且内容越界时才贴边。 */
 static double calculate_zoom_axis_offset(double canvasSize, double anchor, double focal, double zoom,
-					 double contentMin, double contentMax)
+					 double contentMin, double contentMax, bool atMinEdge, bool atMaxEdge)
 {
 	const double viewSize = canvasSize / zoom;
 	double cam;
@@ -92,12 +90,10 @@ static double calculate_zoom_axis_offset(double canvasSize, double anchor, doubl
 	double offset = (focal - cam) * zoom - anchor;
 	const double transformedMin = anchor + (contentMin - focal) * zoom + offset;
 	const double transformedMax = anchor + (contentMax - focal) * zoom + offset;
-	const double distanceToMin = focal - contentMin;
-	const double distanceToMax = contentMax - focal;
 
-	if (distanceToMax < distanceToMin && transformedMax > canvasSize)
+	if (atMaxEdge && transformedMax > canvasSize)
 		offset += canvasSize - transformedMax;
-	else if (distanceToMin < distanceToMax && transformedMin < 0.0)
+	else if (atMinEdge && transformedMin < 0.0)
 		offset -= transformedMin;
 
 	return offset;
@@ -1890,17 +1886,36 @@ static bool match_window_rect_for_source(obs_source_t *src, LinuxRect &rcOut)
 #endif
 
 bool ZoominatorController::mapCursorToScenePixels(int cursorX, int cursorY, float &sx, float &sy,
-						  bool &cursorInside) const
+							  bool &cursorInside, bool *atLeftEdge, bool *atRightEdge,
+							  bool *atTopEdge, bool *atBottomEdge) const
 {
 	cursorInside = false;
 	sx = 0.f;
 	sy = 0.f;
+	if (atLeftEdge)
+		*atLeftEdge = false;
+	if (atRightEdge)
+		*atRightEdge = false;
+	if (atTopEdge)
+		*atTopEdge = false;
+	if (atBottomEdge)
+		*atBottomEdge = false;
 
 	int rx = 0, ry = 0, rw = 0, rh = 0;
 	if (!getSelectedScreenRect(rx, ry, rw, rh) || rw <= 0 || rh <= 0)
 		return false;
 
 	cursorInside = !(cursorX < rx || cursorX >= rx + rw || cursorY < ry || cursorY >= ry + rh);
+	if (cursorInside) {
+		if (atLeftEdge)
+			*atLeftEdge = cursorX <= rx;
+		if (atRightEdge)
+			*atRightEdge = cursorX >= rx + rw - 1;
+		if (atTopEdge)
+			*atTopEdge = cursorY <= ry;
+		if (atBottomEdge)
+			*atBottomEdge = cursorY >= ry + rh - 1;
+	}
 	const int clampedX = std::max(rx, std::min(cursorX, rx + rw - 1));
 	const int clampedY = std::max(ry, std::min(cursorY, ry + rh - 1));
 	const double relX = (clampedX - rx) / (double)rw;
@@ -2485,12 +2500,18 @@ void ZoominatorController::applyZoomToScene(double t)
 	obs_source_t *sceneSource = nullptr;
 	float snapX = 0.0f, snapY = 0.0f;
 	bool snapMapped = false, snapInside = false;
+	bool snapAtLeftEdge = false, snapAtRightEdge = false;
+	bool snapAtTopEdge = false, snapAtBottomEdge = false;
 	{
 		std::lock_guard<std::mutex> lock(inputMutex);
 		if (input.sceneRef)
 			sceneSource = obs_source_get_ref(input.sceneRef);
 		snapMapped = input.mapped;
 		snapInside = input.inside;
+		snapAtLeftEdge = input.atLeftEdge;
+		snapAtRightEdge = input.atRightEdge;
+		snapAtTopEdge = input.atTopEdge;
+		snapAtBottomEdge = input.atBottomEdge;
 		snapX = input.sceneX;
 		snapY = input.sceneY;
 	}
@@ -2633,8 +2654,10 @@ void ZoominatorController::applyZoomToScene(double t)
 	const double baseMinY = sceneContentBoundsValid ? (double)sceneContentMin.y : 0.0;
 	const double baseMaxX = sceneContentBoundsValid ? (double)sceneContentMax.x : cw;
 	const double baseMaxY = sceneContentBoundsValid ? (double)sceneContentMax.y : ch;
-	const double offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX);
-	const double offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY);
+	const double offsetX = calculate_zoom_axis_offset(cw, anchorX, fx, z, baseMinX, baseMaxX,
+							  snapAtLeftEdge, snapAtRightEdge);
+	const double offsetY = calculate_zoom_axis_offset(ch, anchorY, fy, z, baseMinY, baseMaxY,
+							  snapAtTopEdge, snapAtBottomEdge);
 
 	const qint64 nowApplyMs = nowMs;
 	const bool steadyFollow = zoomAnchor == ZoomAnchorMode::CursorFollow && followMouseRuntimeEnabled &&
@@ -2766,7 +2789,10 @@ void ZoominatorController::onTick()
 	int cx = 0, cy = 0;
 	float sx = 0.0f, sy = 0.0f;
 	bool insideNow = false;
-	const bool mappedNow = getCursorPos(cx, cy) && mapCursorToScenePixels(cx, cy, sx, sy, insideNow);
+	bool atLeftEdge = false, atRightEdge = false, atTopEdge = false, atBottomEdge = false;
+	const bool mappedNow = getCursorPos(cx, cy) &&
+				mapCursorToScenePixels(cx, cy, sx, sy, insideNow, &atLeftEdge, &atRightEdge,
+							&atTopEdge, &atBottomEdge);
 
 	obs_source_t *previousRef = nullptr;
 	{
@@ -2775,6 +2801,10 @@ void ZoominatorController::onTick()
 		input.sceneRef = sceneSource; /* ownership transferred */
 		input.mapped = mappedNow;
 		input.inside = insideNow;
+		input.atLeftEdge = atLeftEdge;
+		input.atRightEdge = atRightEdge;
+		input.atTopEdge = atTopEdge;
+		input.atBottomEdge = atBottomEdge;
 		input.sceneX = sx;
 		input.sceneY = sy;
 	}

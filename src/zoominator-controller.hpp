@@ -136,7 +136,9 @@ private:
 	void enumerateTargetItemsInCurrentScene(std::vector<obs_sceneitem_t *> &items) const;
 
 	bool getCursorPos(int &x, int &y) const;
-	bool mapCursorToScenePixels(int cursorX, int cursorY, float &sx, float &sy, bool &cursorInside) const;
+	bool mapCursorToScenePixels(int cursorX, int cursorY, float &sx, float &sy, bool &cursorInside,
+				     bool *atLeftEdge = nullptr, bool *atRightEdge = nullptr,
+				     bool *atTopEdge = nullptr, bool *atBottomEdge = nullptr) const;
 
 	void captureOriginal(obs_sceneitem_t *item);
 	void restoreOriginal(obs_sceneitem_t *item);
@@ -173,6 +175,10 @@ private:
 	struct InputSnapshot {
 		bool mapped = false;
 		bool inside = false;
+		bool atLeftEdge = false;
+		bool atRightEdge = false;
+		bool atTopEdge = false;
+		bool atBottomEdge = false;
 		float sceneX = 0.0f;
 		float sceneY = 0.0f;
 		obs_source_t *sceneRef = nullptr; /* strong ref owned by the snapshot */
