@@ -76,27 +76,19 @@ static inline double clampd(double v, double lo, double hi)
 	return v;
 }
 
-/* 根据缩放后的内容范围计算偏移，优先保持焦点可见。 */
+/* 单轴计算缩放偏移。cam 为画布左缘对应的内容坐标：放大后内容比画布大时，
+ * 取景保持焦点的画布相对位置并钳制在内容边界内（光标贴右下 → 内容右下角
+ * 贴合画布右下角）；放大后内容比画布小时，内容居中。 */
 static double calculate_zoom_axis_offset(double canvasSize, double anchor, double focal, double zoom,
 					 double contentMin, double contentMax)
 {
-	const double transformedMin = anchor + (contentMin - focal) * zoom;
-	const double transformedMax = anchor + (contentMax - focal) * zoom;
-	const double focusOffsetMin = -anchor;
-	const double focusOffsetMax = canvasSize - anchor;
-	const double coverOffsetMin = canvasSize - transformedMax;
-	const double coverOffsetMax = -transformedMin;
-
-	if (coverOffsetMin <= coverOffsetMax) {
-		const double minOffset = std::max(coverOffsetMin, focusOffsetMin);
-		const double maxOffset = std::min(coverOffsetMax, focusOffsetMax);
-		if (minOffset <= maxOffset)
-			return clampd(0.0, minOffset, maxOffset);
-		return clampd(0.0, focusOffsetMin, focusOffsetMax);
-	}
-
-	const double centerOffset = (canvasSize - transformedMin - transformedMax) * 0.5;
-	return clampd(centerOffset, focusOffsetMin, focusOffsetMax);
+	const double viewSize = canvasSize / zoom;
+	double cam;
+	if (contentMax - contentMin < viewSize)
+		cam = (contentMin + contentMax - viewSize) * 0.5;
+	else
+		cam = clampd(focal - anchor / zoom, contentMin, contentMax - viewSize);
+	return (focal - cam) * zoom - anchor;
 }
 
 static inline double smoothstep(double t)
